@@ -901,7 +901,7 @@ SELECT <% for (int i = 0; i < primaryTable.Columns.Count; i++)
 				
 		<procedure owner="<%=GetOwnerName(command)%>" name="<%=command.Name %>" <%if (hasGrantUser) {%>grant="<%=grantUser%>"<%}%> skip="true">
 			<comment><![CDATA[<%
-					Regex rx = new Regex(@"^CREATE\s+PROC(?:EDURE)?(.+?\n)*^.*\s*AS\s*", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+					Regex rx = new Regex(@"^[ \t]*(?:CREATE(?:\s+OR\s+ALTER)?|ALTER)\s+PROC(?:EDURE)?\b(?:--[^\r\n]*|/\*[\s\S]*?\*/|'(?:''|[^'])*'|\[(?:\]\]|[^\]])*\]|""(?:""""|[^""])*""|\bEXECUTE\s+AS\b|(?!\bAS\b)[\s\S])*?\bAS\b\s*", RegexOptions.Multiline | RegexOptions.IgnoreCase);
 					
 					Match rxm = rx.Match(command.CommandText);
 					string sp_body = String.Empty;

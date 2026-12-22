@@ -3210,7 +3210,7 @@ namespace MoM.Templates
         {
             string comment = "";
             // Find anything upto the CREATE PROC statement
-            Regex regex = new Regex(@"CREATE\s+PROC(?:EDURE)?", RegexOptions.IgnoreCase);
+            Regex regex = new Regex(@"(?:CREATE(?:\s+OR\s+ALTER)?|ALTER)\s+PROC(?:EDURE)?\b", RegexOptions.IgnoreCase);
             comment = regex.Split(commandText)[0];
             //remove comment characters
             regex = new Regex(@"(-{2,})|(/\*)|(\*/)");
@@ -3706,7 +3706,7 @@ namespace MoM.Templates
         #region Defualt Param Value
 
         public static string parseParameterRegex = @"
-CREATE\s+PROC(?:EDURE)?                               # find the start of the stored procedure
+(?:CREATE(?:\s+OR\s+ALTER)?|ALTER)\s+PROC(?:EDURE)?\b                               # find the start of the stored procedure
 .*?                                                   # skip all content until we get to the name of the parameter that we are looking for
 {0}                                                   # name of the parameter we are interested in
 \s+[\w\.\(\)\[\]]+                                    # parameter data type
