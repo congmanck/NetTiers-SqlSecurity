@@ -213,66 +213,76 @@ namespace __DAL_NAMESPACE__.Security
 
         public static string RuntimeConnectionKey
         {
-            get
+            get { return GetRuntimeConnectionKey(false); }
+        }
+
+        public static string RefreshRuntimeConnectionKey()
+        {
+            return GetRuntimeConnectionKey(true);
+        }
+
+        private static string GetRuntimeConnectionKey(bool refresh)
+        {
+            lock (SessionGate)
             {
-                lock (SessionGate)
+                if (!refresh && runtimeKey != null)
+                    return runtimeKey;
+
+                string configured = ConfiguredValue();
+                // A token already accepted for this session is not rechecked while SQL connects.
+                if (runtimeKey != null && pendingConfigValue != null && configured == pendingConfigValue)
+                    return runtimeKey;
+
+                string stored = configured;
+                string sourcePath = null;
+                byte[] storedFile = null;
+                bool token = configured.StartsWith("HPC1.", StringComparison.Ordinal);
+                bool expired = false;
+                if (token)
                 {
-                    string configured = ConfiguredValue();
-                    // A token already accepted for this session is not rechecked while SQL connects.
-                    if (runtimeKey != null && pendingConfigValue != null && configured == pendingConfigValue)
-                        return runtimeKey;
-
-                    string stored = configured;
-                    string sourcePath = null;
-                    byte[] storedFile = null;
-                    bool token = configured.StartsWith("HPC1.", StringComparison.Ordinal);
-                    bool expired = false;
-                    if (token)
+                    string cipher;
+                    var status = ReadConfiguredToken(configured, out cipher);
+                    if (status == __DAL_NAMESPACE__.Security.ConnectionTokenStatus.Invalid)
+                        throw new __DAL_NAMESPACE__.Security.InvalidConnectionTokenException();
+                    expired = status == __DAL_NAMESPACE__.Security.ConnectionTokenStatus.Expired;
+                    stored = cipher;
+                }
+                if (configured.Length == 0 || expired)
+                {
+                    try { sourcePath = ResolveDpapiReadPath(); }
+                    catch (InvalidOperationException)
                     {
-                        string cipher;
-                        var status = ReadConfiguredToken(configured, out cipher);
-                        if (status == __DAL_NAMESPACE__.Security.ConnectionTokenStatus.Invalid)
-                            throw new __DAL_NAMESPACE__.Security.InvalidConnectionTokenException();
-                        expired = status == __DAL_NAMESPACE__.Security.ConnectionTokenStatus.Expired;
-                        stored = cipher;
-                    }
-                    if (configured.Length == 0 || expired)
-                    {
-                        try { sourcePath = ResolveDpapiReadPath(); }
-                        catch (InvalidOperationException)
-                        {
-                            if (expired) throw new __DAL_NAMESPACE__.Security.InvalidConnectionTokenException();
-                            throw;
-                        }
-                        storedFile = File.ReadAllBytes(sourcePath);
-                        stored = Fingerprint(storedFile);
-                    }
-
-                    string request = Fingerprint(configured + "\n" + sourcePath + "\n" + stored);
-                    if (runtimeKey != null && request == runtimeRequest) return runtimeKey;
-                    string appName=$"AF8{SafeSubstring(GetMacAddress(),4,4)}8{SafeSubstring(Environment.MachineName,0,15)}8{SafeSubstring(Environment.UserName,0,15)}8{SafeSubstring(GetLocalIPAddress()?.Replace(".",""),0,12)}";
-                    __DAL_NAMESPACE__.Security.SqlSession session;
-                    try { session = storedFile == null ? LegacyConnectionDecoder.Decode(stored, appName) : LegacyConnectionDecoder.DecodeFileBytes(storedFile, appName); }
-                    catch
-                    {
-                        if (token && !expired) throw new __DAL_NAMESPACE__.Security.InvalidConnectionTokenException();
+                        if (expired) throw new __DAL_NAMESPACE__.Security.InvalidConnectionTokenException();
                         throw;
                     }
-                    string next;
-                    try { next = __DAL_NAMESPACE__.Security.SqlSessions.Register(session); }
-                    catch { session.Dispose(); throw; }
-                    string old = runtimeKey;
-                    runtimeKey = next;
-                    runtimeStored = storedFile == null ? Fingerprint(stored) : stored;
-                    runtimeRequest = request;
-                    runtimeConfigValue = configured;
-                    runtimeSourcePath = sourcePath;
-                    pendingConfigValue = sourcePath == null ? configured : null;
-                    pendingCipher = sourcePath == null ? stored : null;
-
-                    if (old != null) __DAL_NAMESPACE__.Security.SqlSessions.Retire(old);
-                    return next;
+                    storedFile = File.ReadAllBytes(sourcePath);
+                    stored = Fingerprint(storedFile);
                 }
+
+                string request = Fingerprint(configured + "\n" + sourcePath + "\n" + stored);
+                if (runtimeKey != null && request == runtimeRequest) return runtimeKey;
+                string appName=$"AF8{SafeSubstring(GetMacAddress(),4,4)}8{SafeSubstring(Environment.MachineName,0,15)}8{SafeSubstring(Environment.UserName,0,15)}8{SafeSubstring(GetLocalIPAddress()?.Replace(".",""),0,12)}";
+                __DAL_NAMESPACE__.Security.SqlSession session;
+                try { session = storedFile == null ? LegacyConnectionDecoder.Decode(stored, appName) : LegacyConnectionDecoder.DecodeFileBytes(storedFile, appName); }
+                catch
+                {
+                    if (token && !expired) throw new __DAL_NAMESPACE__.Security.InvalidConnectionTokenException();
+                    throw;
+                }
+                string next;
+                try { next = __DAL_NAMESPACE__.Security.SqlSessions.Register(session); }
+                catch { session.Dispose(); throw; }
+                string old = runtimeKey;
+                runtimeKey = next;
+                runtimeStored = storedFile == null ? Fingerprint(stored) : stored;
+                runtimeRequest = request;
+                runtimeConfigValue = configured;
+                runtimeSourcePath = sourcePath;
+                pendingConfigValue = sourcePath == null ? configured : null;
+                pendingCipher = sourcePath == null ? stored : null;
+
+                if (old != null) __DAL_NAMESPACE__.Security.SqlSessions.Retire(old);
+                return next;
             }
         }
 

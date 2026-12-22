@@ -5132,8 +5132,25 @@ namespace MoM.Templates
             return procs;
         }
 
+        private static bool HasHocPhiReportResult(SchemaExplorer.CommandSchema command)
+        {
+            switch (command.Name.ToUpperInvariant())
+            {
+                case "SP_PSC_TBLBILLS_GETBANGKEKHOANTHULOAIHINHDAOTAOTHEONGAYTHU":
+                case "SP_PSC_TBLBILLS_SINHVIENHOCPHITMU":
+                case "SP_PSC_TBLBILLS_SINHVIENHOCPHITMUSUMLOP":
+                case "SP_PSC_VW_TBL_STUDENTTATCAGIAODICH_GETBYTATCANGAYTHEOKY":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         public string GetReturnCustomProcReturnType(CustomNonMatchingReturnType nonMatchingReturnType, SchemaExplorer.TableSchema table, SchemaExplorer.CommandSchema command)
         {
+            if (HasHocPhiReportResult(command))
+                return "IDataReader";
+
             string returnType = "void";
             try
             {
@@ -5156,6 +5173,9 @@ namespace MoM.Templates
 
         public string GetReturnCustomProcReturnType(CustomNonMatchingReturnType nonMatchingReturnType, SchemaExplorer.ViewSchema view, SchemaExplorer.CommandSchema command)
         {
+            if (HasHocPhiReportResult(command))
+                return "IDataReader";
+
             string returnType = "void";
             try
             {
